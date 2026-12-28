@@ -59,35 +59,20 @@
     <!-- Contenedor principal WebGL -->
     <div id="canvas-container"></div>
 
-    <!-- Capa visual superpuesta para Arrastrar y Soltar (Drag & Drop) -->
-    <div id="drop-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-6 pointer-events-none transition-opacity duration-200">
-        <div class="w-full max-w-lg rounded-3xl border-2 border-dashed border-sky-400 bg-sky-500/10 p-10 text-center shadow-[0_0_50px_rgba(56,189,248,0.2)]">
-            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400">
-                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                </svg>
-            </div>
-            <h2 class="text-xl font-semibold text-white">Suelta tu archivo aquí</h2>
-            <p class="mt-2 text-sm text-sky-200/80">
-                Compatible con .PLY, .XYZ, .TXT, .PTS, .CSV y .FLY
-            </p>
-        </div>
-    </div>
-
     <!-- Barra superior izquierda: Información principal -->
     <div class="fixed top-4 left-4 right-4 sm:right-auto z-20 pointer-events-none flex flex-col gap-2">
         <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto max-w-md">
             <div class="flex items-center justify-between gap-4">
-                <div class="min-w-0">
+                <div>
                     <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
-                        <span id="cloud-title" class="truncate">BIE — Visor de Nube Densa</span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                        BIE — Visor de Nube Densa
                     </h1>
-                    <p id="status-text" class="text-xs text-slate-400 mt-0.5 truncate">
+                    <p id="status-text" class="text-xs text-slate-400 mt-0.5">
                         Cargando nube de demostración (70,000 puntos)...
                     </p>
                 </div>
-                <button id="toggle-panel-btn" class="sm:hidden shrink-0 p-2 rounded-xl bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition">
+                <button id="toggle-panel-btn" class="sm:hidden p-2 rounded-xl bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
                     </svg>
@@ -166,14 +151,11 @@
             <!-- Carga de datos reales (Base64 o archivo) -->
             <div class="space-y-2 pt-2 border-t border-slate-700/50">
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cargar tus datos</h2>
-                <label class="flex flex-col items-center justify-center gap-1 w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-xs font-medium text-slate-200 cursor-pointer transition text-center">
-                    <span class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                        </svg>
-                        Subir .PLY / .XYZ / .TXT / .FLY
-                    </span>
-                    <span class="text-[10px] text-slate-400 font-normal">o arrastra y suelta el archivo en la ventana</span>
+                <label class="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-xs font-medium text-slate-200 cursor-pointer transition">
+                    <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                    </svg>
+                    Subir .PLY / .XYZ / .TXT / .FLY
                     <input id="file-input" type="file" accept=".ply,.xyz,.txt,.pts,.csv,.fly" class="hidden">
                 </label>
 
@@ -244,62 +226,407 @@
 
         // Referencias a elementos DOM
         const container = document.getElementById('canvas-container');
-        const cloudTitle = document.getElementById('cloud-title');
         const statusText = document.getElementById('status-text');
         const statPoints = document.getElementById('stat-points');
         const statFps = document.getElementById('stat-fps');
-// ... existing code ... -->
+
+        function initScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#0b0e14');
+
+            // Cámara en perspectiva
+            camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.01, 10000);
+            camera.position.set(12, 10, 14);
+
+            // Renderizador WebGL con antialiasing y soporte de pantalla Retina
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Controles de órbita suaves con inercia
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.screenSpacePanning = true;
+            controls.autoRotateSpeed = 1.2;
+
+            // Rejilla y ejes de referencia
+            gridHelper = new THREE.GridHelper(20, 20, 0x334155, 0x1e293b);
+            axesHelper = new THREE.AxesHelper(3);
+            scene.add(gridHelper);
+            scene.add(axesHelper);
+
+            // Cargar nube de demostración inicialmente (para que el visor no aparezca vacío)
+            loadDemoCloud(70000);
+
+            // Eventos
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('dblclick', () => setCameraView('iso'));
+
+            setupUIEvents();
+            animate();
+        }
+
         // ============================================================
         // CONSTRUCCIÓN DE LA NUBE DE PUNTOS EN GPU
         // ============================================================
-        function buildPointCloud(positionsFloat32, colorsUint8, label, title) {
+        function buildPointCloud(positionsFloat32, colorsUint8, label) {
             // Limpiar nube anterior si existe
             if (pointCloud) {
                 scene.remove(pointCloud);
-// ... existing code ... -->
+                pointCloud.geometry.dispose();
+                pointCloud.material.dispose();
+            }
+
+            const count = positionsFloat32.length / 3;
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsFloat32, 3));
+
+            // Normalizar colores RGB de 0-255 a 0.0-1.0 para WebGL
+            originalColors = new Float32Array(count * 3);
+            heightColors = new Float32Array(count * 3);
+
+            // Calcular rango de altura (eje Y) para el mapa de color por elevación
+            let minY = Infinity, maxY = -Infinity;
+            for (let i = 0; i < count; i++) {
+                const y = positionsFloat32[3 * i + 1];
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+            const yRange = (maxY - minY) || 1;
+            const tempColor = new THREE.Color();
+
+            for (let i = 0; i < count; i++) {
+                const idx = 3 * i;
+                if (colorsUint8 && colorsUint8.length >= positionsFloat32.length) {
+                    originalColors[idx] = colorsUint8[idx] / 255;
+                    originalColors[idx + 1] = colorsUint8[idx + 1] / 255;
+                    originalColors[idx + 2] = colorsUint8[idx + 2] / 255;
+                } else {
+                    originalColors[idx] = 0.22;
+                    originalColors[idx + 1] = 0.74;
+                    originalColors[idx + 2] = 0.97;
+                }
+
+                // Mapa de color Turbo/Viridis simplificado usando HSL (azul -> cian -> verde -> amarillo -> rojo)
+                const t = (positionsFloat32[idx + 1] - minY) / yRange;
+                tempColor.setHSL(0.68 - t * 0.68, 0.85, 0.55);
+                heightColors[idx] = tempColor.r;
+                heightColors[idx + 1] = tempColor.g;
+                heightColors[idx + 2] = tempColor.b;
+            }
+
+            const activeColors = currentColorMode === 'rgb' ? originalColors : heightColors;
+            geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(activeColors), 3));
+
+            const pointSize = parseFloat(document.getElementById('point-size').value);
+            const material = new THREE.PointsMaterial({
+                size: pointSize,
+                sizeAttenuation: false, // Mantiene el tamaño constante en píxeles
+                vertexColors: true
+            });
+
+            pointCloud = new THREE.Points(geometry, material);
+            scene.add(pointCloud);
+
+            // Calcular centro y radio para encuadrar la cámara automáticamente
+            geometry.computeBoundingBox();
+            geometry.computeBoundingSphere();
+            cloudCenter.copy(geometry.boundingSphere.center);
+            cloudRadius = Math.max(geometry.boundingSphere.radius, 1);
+
+            // Ajustar rejilla debajo de la nube
+            gridHelper.position.set(cloudCenter.x, geometry.boundingBox.min.y, cloudCenter.z);
+            const gridScale = Math.max(1, cloudRadius / 8);
+            gridHelper.scale.set(gridScale, 1, gridScale);
+            axesHelper.position.set(cloudCenter.x, geometry.boundingBox.min.y, cloudCenter.z);
+
             setCameraView('iso');
 
             // Actualizar UI
             statPoints.textContent = count.toLocaleString('es-ES');
             statusText.textContent = label;
-            if (title) {
-                cloudTitle.textContent = title;
-                cloudTitle.title = title;
-                document.title = `${title} — Visor 3D`;
+        }
+
+        // ============================================================
+        // GENERADOR DE NUBE DE DEMOSTRACIÓN (70.000 PUNTOS)
+        // ============================================================
+        function loadDemoCloud(numPoints) {
+            const P = new Float32Array(numPoints * 3);
+            const C = new Uint8Array(numPoints * 3);
+
+            for (let i = 0; i < numPoints; i++) {
+                // Terreno ondulado + estructura arquitectónica estilizada
+                const u = (Math.random() - 0.5) * 16;
+                const v = (Math.random() - 0.5) * 16;
+                let y = Math.sin(u * 0.45) * Math.cos(v * 0.45) * 1.4;
+
+                // Añadir un "edificio" central tipo BIE para simular fotogrametría
+                const isStructure = Math.random() < 0.25;
+                let x = u, z = v;
+                let r = 80, g = 140, b = 190;
+
+                if (isStructure) {
+                    const wall = Math.floor(Math.random() * 4);
+                    const s = 2.6;
+                    const h = Math.random() * 4.5;
+                    if (wall === 0) { x = -s; z = (Math.random() - 0.5) * 2 * s; y = h; }
+                    else if (wall === 1) { x = s; z = (Math.random() - 0.5) * 2 * s; y = h; }
+                    else if (wall === 2) { z = -s; x = (Math.random() - 0.5) * 2 * s; y = h; }
+                    else { z = s; x = (Math.random() - 0.5) * 2 * s; y = h; }
+                    r = 215 + Math.random() * 35;
+                    g = 195 + Math.random() * 35;
+                    b = 170 + Math.random() * 30;
+                } else {
+                    const hNorm = (y + 1.4) / 2.8;
+                    r = 55 + hNorm * 110;
+                    g = 115 + hNorm * 95;
+                    b = 90 + (1 - hNorm) * 120;
+                }
+
+                const idx = 3 * i;
+                P[idx] = x;
+                P[idx + 1] = y;
+                P[idx + 2] = z;
+                C[idx] = Math.min(255, Math.max(0, r));
+                C[idx + 1] = Math.min(255, Math.max(0, g));
+                C[idx + 2] = Math.min(255, Math.max(0, b));
+            }
+
+            buildPointCloud(P, C, 'Nube de demostración cargada. Usa el panel para importar tus datos.');
+        }
+
+        // ============================================================
+        // DECODIFICADOR DE CADENAS BASE64 (COMPATIBLE CON TU CÓDIGO)
+        // ============================================================
+        function base64ToUint8(base64Str) {
+            const cleaned = base64Str.trim().replace(/\s+/g, '');
+            const binary = atob(cleaned);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        // ============================================================
+        // CÁMARA Y EVENTOS DE INTERFAZ
+        // ============================================================
+        function setCameraView(view) {
+            const dist = cloudRadius * 2.3;
+            controls.target.copy(cloudCenter);
+
+            if (view === 'iso') {
+                camera.position.set(cloudCenter.x + dist * 0.7, cloudCenter.y + dist * 0.6, cloudCenter.z + dist * 0.7);
+            } else if (view === 'top') {
+                camera.position.set(cloudCenter.x, cloudCenter.y + dist * 1.15, cloudCenter.z + 0.001);
+            } else if (view === 'front') {
+                camera.position.set(cloudCenter.x, cloudCenter.y + dist * 0.1, cloudCenter.z + dist * 1.15);
+            } else if (view === 'side') {
+                camera.position.set(cloudCenter.x + dist * 1.15, cloudCenter.y + dist * 0.1, cloudCenter.z);
+            }
+            controls.update();
+        }
+
+        function setColorMode(mode) {
+            currentColorMode = mode;
+            const btnRgb = document.getElementById('color-rgb');
+            const btnHeight = document.getElementById('color-height');
+
+            if (mode === 'rgb') {
+                btnRgb.className = 'px-2 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-white transition';
+                btnHeight.className = 'px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+            } else {
+                btnHeight.className = 'px-2 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-white transition';
+                btnRgb.className = 'px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+            }
+
+            if (pointCloud && originalColors && heightColors) {
+                const attr = pointCloud.geometry.getAttribute('color');
+                attr.array.set(mode === 'rgb' ? originalColors : heightColors);
+                attr.needsUpdate = true;
             }
         }
-// ... existing code ... -->
+
+        function setupUIEvents() {
+            // Mostrar/ocultar panel en móviles
+            const togglePanelBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            togglePanelBtn.addEventListener('click', () => {
+                controlPanel.classList.toggle('hidden');
+            });
+
+            // Tamaño de punto
+            const pointSizeInput = document.getElementById('point-size');
+            const pointSizeVal = document.getElementById('point-size-val');
+            pointSizeInput.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                pointSizeVal.textContent = `${val.toFixed(1)} px`;
+                if (pointCloud) pointCloud.material.size = val;
+            });
+
+            // Modos de color
+            document.getElementById('color-rgb').addEventListener('click', () => setColorMode('rgb'));
+            document.getElementById('color-height').addEventListener('click', () => setColorMode('height'));
+
+            // Autorrotación y rejilla
+            document.getElementById('toggle-autorotate').addEventListener('change', (e) => {
+                controls.autoRotate = e.target.checked;
+            });
+            document.getElementById('toggle-grid').addEventListener('change', (e) => {
+                gridHelper.visible = e.target.checked;
+                axesHelper.visible = e.target.checked;
+            });
+
+            // Color de fondo
+            document.querySelectorAll('.bg-swatch').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const bg = btn.getAttribute('data-bg');
+                    scene.background = new THREE.Color(bg);
+                    document.querySelectorAll('.bg-swatch').forEach((b) => b.classList.remove('ring-2', 'ring-sky-400'));
+                    btn.classList.add('ring-2', 'ring-sky-400');
+                });
+            });
+
+            // Vistas rápidas de cámara
+            document.querySelectorAll('.view-btn').forEach((btn) => {
+                btn.addEventListener('click', () => setCameraView(btn.getAttribute('data-view')));
+            });
+
+            // Carga de archivo .PLY / .XYZ / .TXT / .CSV / .FLY
+            document.getElementById('file-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const isPly = file.name.toLowerCase().endsWith('.ply');
+                if (isPly) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        try {
+                            let buffer = ev.target.result;
+                            const bytes = new Uint8Array(buffer);
+                            const preview = new TextDecoder().decode(bytes.subarray(0, 16));
+
+                            // Si el archivo .ply contiene en realidad texto en Base64 (ej. empieza por "cGx5" que es "ply")
+                            if (!preview.startsWith('ply') && preview.trimStart().startsWith('cGx5')) {
+                                const text = new TextDecoder().decode(bytes);
+                                const decoded = base64ToUint8(text);
+                                buffer = decoded.buffer;
+                            }
+
+                            const loader = new THREE.PLYLoader();
+                            const geometry = loader.parse(buffer);
+                            const posAttr = geometry.getAttribute('position');
+                            if (!posAttr || posAttr.count === 0) {
+                                statusText.textContent = `El archivo ${file.name} no contiene vértices válidos.`;
+                                return;
+                            }
+                            const P = new Float32Array(posAttr.array);
+                            let C = null;
+                            const colAttr = geometry.getAttribute('color');
+                            if (colAttr) {
+                                C = new Uint8Array(colAttr.array.length);
+                                // PLYLoader normaliza los colores a 0.0-1.0; los convertimos a 0-255 para buildPointCloud
+                                for (let i = 0; i < colAttr.array.length; i++) {
+                                    C[i] = Math.round(colAttr.array[i] * 255);
+                                }
+                            }
+                            buildPointCloud(
+                                P,
+                                C,
+                                `Archivo PLY cargado: ${file.name} (${posAttr.count.toLocaleString('es-ES')} puntos)`
+                            );
+                        } catch (err) {
+                            console.error(err);
+                            statusText.textContent = `Error al leer el archivo PLY: ${file.name}`;
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const text = ev.target.result;
+                    const lines = text.split(/\r?\n/);
+                    const pts = [];
+                    const cols = [];
+                    for (const line of lines) {
+                        const trimmed = line.trim();
+                        // Ignorar líneas vacías o comentarios comunes en archivos .fly / .xyz
+                        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//') || trimmed.startsWith(';')) continue;
+                        const parts = trimmed.split(/[\s,;]+/);
+                        if (parts.length >= 3) {
+                            const x = parseFloat(parts[0]), y = parseFloat(parts[1]), z = parseFloat(parts[2]);
+                            if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                                pts.push(x, y, z);
+                                if (parts.length >= 6) {
+                                    cols.push(
+                                        parseInt(parts[3], 10) || 0,
+                                        parseInt(parts[4], 10) || 0,
+                                        parseInt(parts[5], 10) || 0
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    if (pts.length > 0) {
                         buildPointCloud(
-                            P,
-                            C,
-                            `${posAttr.count.toLocaleString('es-ES')} puntos · Formato PLY`,
-                            file.name
+                            new Float32Array(pts),
+                            cols.length === pts.length ? new Uint8Array(cols) : null,
+                            `Archivo cargado: ${file.name} (${(pts.length / 3).toLocaleString('es-ES')} puntos)`
                         );
-                    } catch (err) {
-// ... existing code ... -->
-                if (pts.length > 0) {
-                    buildPointCloud(
-                        new Float32Array(pts),
-                        cols.length === pts.length ? new Uint8Array(cols) : null,
-                        `${(pts.length / 3).toLocaleString('es-ES')} puntos · Texto/Coordenadas`,
-                        file.name
-                    );
-                } else {
-// ... existing code ... -->
-            buildPointCloud(
-                P,
-                C,
-                'Nube de demostración cargada. Arrastra un archivo aquí para abrirlo.',
-                'BIE — Visor de Nube Densa'
-            );
-        }
-// ... existing code ... -->
-                        buildPointCloud(
-                            P,
-                            C,
-                            `${posAttr.count.toLocaleString('es-ES')} puntos · Importado desde Base64`,
-                            'Nube PLY (Base64)'
-                        );
+                    } else {
+                        statusText.textContent = `No se encontraron puntos numéricos válidos en ${file.name}.`;
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // Modal Base64
+            const modal = document.getElementById('base64-modal');
+            const errBox = document.getElementById('b64-error');
+            const showModal = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); errBox.classList.add('hidden'); };
+            const hideModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+
+            document.getElementById('open-base64-modal').addEventListener('click', showModal);
+            document.getElementById('close-base64-modal').addEventListener('click', hideModal);
+            document.getElementById('cancel-b64').addEventListener('click', hideModal);
+
+            document.getElementById('load-b64').addEventListener('click', () => {
+                const pStr = document.getElementById('input-b64-p').value.trim();
+                const cStr = document.getElementById('input-b64-c').value.trim();
+                if (!pStr) {
+                    errBox.textContent = 'Por favor, pega la cadena Base64 de coordenadas (P).';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+                try {
+                    const pBytes = base64ToUint8(pStr);
+
+                    // Detectar si el usuario pegó un archivo .PLY completo en Base64 (Opción B automática)
+                    const headerPreview = new TextDecoder().decode(pBytes.subarray(0, 16));
+                    if (headerPreview.startsWith('ply\n') || headerPreview.startsWith('ply\r\n')) {
+                        const loader = new THREE.PLYLoader();
+                        const geometry = loader.parse(pBytes.buffer);
+                        const posAttr = geometry.getAttribute('position');
+                        if (!posAttr || posAttr.count === 0) {
+                            errBox.textContent = 'El archivo PLY en Base64 no contiene vértices válidos o está incompleto.';
+                            errBox.classList.remove('hidden');
+                            return;
+                        }
+                        const P = new Float32Array(posAttr.array);
+                        let C = null;
+                        const colAttr = geometry.getAttribute('color');
+                        if (colAttr) {
+                            C = new Uint8Array(colAttr.array.length);
+                            for (let i = 0; i < colAttr.array.length; i++) {
+                                C[i] = Math.round(colAttr.array[i] * 255);
+                            }
+                        }
+                        buildPointCloud(P, C, `Nube PLY importada desde Base64 (${posAttr.count.toLocaleString('es-ES')} puntos).`);
                         hideModal();
                         return;
                     }
@@ -307,12 +634,39 @@
                     // Flujo estándar: P (Float32Array) y C (Uint8Array) separados
                     const P = new Float32Array(pBytes.buffer);
                     const C = cStr ? base64ToUint8(cStr) : null;
-                    buildPointCloud(
-                        P,
-                        C,
-                        `${(P.length / 3).toLocaleString('es-ES')} puntos · Importado desde Base64`,
-                        'Nube BIE (Base64)'
-                    );
+                    buildPointCloud(P, C, `Nube BIE importada desde Base64 (${(P.length / 3).toLocaleString('es-ES')} puntos).`);
                     hideModal();
                 } catch (err) {
-// ... existing code ... -->
+                    console.error(err);
+                    errBox.textContent = 'Error al decodificar Base64. Revisa que la cadena esté completa y sin cortar.';
+                    errBox.classList.remove('hidden');
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+
+            // Actualizar contador de FPS cada 500ms
+            frameCount++;
+            const now = performance.now();
+            if (now - lastFpsTime >= 500) {
+                const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
+                statFps.textContent = `${fps} FPS`;
+                frameCount = 0;
+                lastFpsTime = now;
+            }
+        }
+
+        window.onload = initScene;
+    </script>
+</body>
+</html>
