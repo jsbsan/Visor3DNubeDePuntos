@@ -7,7 +7,7 @@ Un visor interactivo de alto rendimiento para nubes de puntos densas en 3D, cons
 ## Capturas de pantalla
 
 
-![Vista general del visor](assets/vista-general.png)
+![Vista general del visor](assets/vista-gneral.png)
 ![Modo mapa de elevación](assets/mapa-elevacion.png)
 
 
