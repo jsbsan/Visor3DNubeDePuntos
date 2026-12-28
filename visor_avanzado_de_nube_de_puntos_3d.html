@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BIE — Visor 3D de Nube de Puntos</title>
+    <!-- Tailwind CSS para una interfaz moderna y adaptativa -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js (WebGL) para renderizado de alto rendimiento -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls para navegación 3D suave con ratón y táctil -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- PLYLoader para cargar archivos .ply (ASCII y binario) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/PLYLoader.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0b0e14;
+            color: #e2e8f0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Estilo sutil para barras de desplazamiento en el panel */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+        /* Estilizado de sliders */
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+        /* Glassmorphism para la UI */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Contenedor principal WebGL -->
+    <div id="canvas-container"></div>
+
+    <!-- Capa visual superpuesta para Arrastrar y Soltar (Drag & Drop) -->
+    <div id="drop-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-6 pointer-events-none transition-opacity duration-200">
+        <div class="w-full max-w-lg rounded-3xl border-2 border-dashed border-sky-400 bg-sky-500/10 p-10 text-center shadow-[0_0_50px_rgba(56,189,248,0.2)]">
+            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-400">
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+            </div>
+            <h2 class="text-xl font-semibold text-white">Suelta tu archivo aquí</h2>
+            <p class="mt-2 text-sm text-sky-200/80">
+                Compatible con .PLY, .XYZ, .TXT, .PTS, .CSV y .FLY
+            </p>
+        </div>
+    </div>
+
+    <!-- Barra superior izquierda: Información principal -->
+    <div class="fixed top-4 left-4 right-4 sm:right-auto z-20 pointer-events-none flex flex-col gap-2">
+        <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto max-w-md">
+            <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+                        <span id="cloud-title" class="truncate">BIE — Visor de Nube Densa</span>
+                    </h1>
+                    <p id="status-text" class="text-xs text-slate-400 mt-0.5 truncate">
+                        Cargando nube de demostración (70,000 puntos)...
+                    </p>
+                </div>
+                <button id="toggle-panel-btn" class="sm:hidden shrink-0 p-2 rounded-xl bg-slate-800/80 text-slate-200 hover:bg-slate-700 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de control lateral derecho -->
+    <aside id="control-panel" class="fixed top-20 sm:top-4 right-4 z-20 w-[calc(100vw-2rem)] sm:w-80 max-h-[calc(100vh-6.5rem)] sm:max-h-[calc(100vh-2rem)] overflow-y-auto glass-panel rounded-2xl p-4 shadow-2xl transition-all duration-300 hidden sm:block">
+        <div class="space-y-5">
+            <!-- Estadísticas -->
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-900/60 border border-slate-700/50 rounded-xl p-2.5">
+                    <span class="text-slate-400 block">Puntos activos</span>
+                    <span id="stat-points" class="text-white font-semibold text-sm">0</span>
+                </div>
+                <div class="bg-slate-900/60 border border-slate-700/50 rounded-xl p-2.5">
+                    <span class="text-slate-400 block">Rendimiento</span>
+                    <span id="stat-fps" class="text-emerald-400 font-semibold text-sm">-- FPS</span>
+                </div>
+            </div>
+
+            <!-- Ajustes visuales -->
+            <div class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Visualización</h2>
+                
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <label for="point-size" class="text-slate-300">Tamaño de punto</label>
+                        <span id="point-size-val" class="text-sky-400 font-medium">2.0 px</span>
+                    </div>
+                    <input id="point-size" type="range" min="0.5" max="8" step="0.1" value="2.0" class="w-full cursor-pointer">
+                </div>
+
+                <div>
+                    <label class="text-xs text-slate-300 block mb-1.5">Modo de color</label>
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-900/60 p-1 rounded-xl border border-slate-700/50">
+                        <button id="color-rgb" class="px-2 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-white transition">Original (RGB)</button>
+                        <button id="color-height" class="px-2 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">Mapa Elevación</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                    <label for="toggle-autorotate" class="text-xs text-slate-300 cursor-pointer">Autorrotación suave</label>
+                    <input id="toggle-autorotate" type="checkbox" class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <label for="toggle-grid" class="text-xs text-slate-300 cursor-pointer">Mostrar rejilla y ejes</label>
+                    <input id="toggle-grid" type="checkbox" checked class="w-4 h-4 rounded accent-sky-500 cursor-pointer">
+                </div>
+
+                <div>
+                    <label class="text-xs text-slate-300 block mb-1.5">Color de fondo</label>
+                    <div class="flex gap-2">
+                        <button data-bg="#0b0e14" class="bg-swatch w-7 h-7 rounded-lg bg-[#0b0e14] ring-2 ring-sky-400 transition" title="Oscuro"></button>
+                        <button data-bg="#1e293b" class="bg-swatch w-7 h-7 rounded-lg bg-[#1e293b] border border-slate-600 transition" title="Pizarra"></button>
+                        <button data-bg="#000000" class="bg-swatch w-7 h-7 rounded-lg bg-black border border-slate-700 transition" title="Negro puro"></button>
+                        <button data-bg="#f1f5f9" class="bg-swatch w-7 h-7 rounded-lg bg-[#f1f5f9] border border-slate-300 transition" title="Claro"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vistas de cámara rápidas -->
+            <div class="space-y-2">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Vistas de cámara</h2>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button data-view="iso" class="view-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Iso</button>
+                    <button data-view="top" class="view-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Planta</button>
+                    <button data-view="front" class="view-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Frente</button>
+                    <button data-view="side" class="view-btn px-2 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Perfil</button>
+                </div>
+            </div>
+
+            <!-- Carga de datos reales (Base64 o archivo) -->
+            <div class="space-y-2 pt-2 border-t border-slate-700/50">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Cargar tus datos</h2>
+                <label class="flex flex-col items-center justify-center gap-1 w-full px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-dashed border-slate-600 text-xs font-medium text-slate-200 cursor-pointer transition text-center">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                        Subir .PLY / .XYZ / .TXT / .FLY
+                    </span>
+                    <span class="text-[10px] text-slate-400 font-normal">o arrastra y suelta el archivo en la ventana</span>
+                    <input id="file-input" type="file" accept=".ply,.xyz,.txt,.pts,.csv,.fly" class="hidden">
+                </label>
+
+                <button id="open-base64-modal" class="w-full px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-xs font-medium text-sky-300 transition">
+                    Pegar cadenas Base64 (P y C)
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Guía rápida inferior -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden sm:flex items-center gap-4 glass-panel rounded-full px-5 py-2 text-xs text-slate-300 shadow-xl">
+        <span><strong class="text-white">Clic izq:</strong> Rotar</span>
+        <span class="text-slate-600">•</span>
+        <span><strong class="text-white">Clic der:</strong> Mover</span>
+        <span class="text-slate-600">•</span>
+        <span><strong class="text-white">Rueda:</strong> Zoom</span>
+        <span class="text-slate-600">•</span>
+        <span><strong class="text-white">Doble clic:</strong> Centrar</span>
+    </div>
+
+    <!-- Modal para pegar cadenas Base64 originales -->
+    <div id="base64-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white">Importar Base64 original</h3>
+                <button id="close-base64-modal" class="text-slate-400 hover:text-white transition">&times;</button>
+            </div>
+            <p class="text-xs text-slate-300">
+                Pega aquí las cadenas de texto que estaban dentro de <code>atob("...")</code> en tu código original para cargar tu nube real de BIE. También detecta automáticamente si pegaste un archivo <strong>.PLY binario completo en Base64</strong> en el campo P.
+            </p>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs text-slate-300 block mb-1">Coordenadas P (Float32Array) o archivo .PLY en Base64</label>
+                    <textarea id="input-b64-p" rows="3" placeholder="Pega la cadena Base64 de P o del .PLY completo..." class="w-full rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 text-xs text-slate-200 focus:outline-none focus:border-sky-400 font-mono"></textarea>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-300 block mb-1">Colores C (Uint8Array RGB en Base64)</label>
+                    <textarea id="input-b64-c" rows="3" placeholder="Pega la cadena Base64 de C..." class="w-full rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 text-xs text-slate-200 focus:outline-none focus:border-sky-400 font-mono"></textarea>
+                </div>
+            </div>
+            <div id="b64-error" class="text-xs text-rose-400 hidden"></div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="cancel-b64" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition">Cancelar</button>
+                <button id="load-b64" class="px-4 py-2 rounded-xl text-xs font-medium bg-sky-500 hover:bg-sky-400 text-white transition">Cargar nube</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIGURACIÓN E INICIALIZACIÓN DE THREE.JS
+        // ============================================================
+        let scene, camera, renderer, controls;
+        let pointCloud = null;
+        let gridHelper, axesHelper;
+        let originalColors = null;
+        let heightColors = null;
+        let currentColorMode = 'rgb';
+
+        // Contadores de FPS
+        let frameCount = 0;
+        let lastFpsTime = performance.now();
+
+        // Variables de entorno para centrar la cámara dinámicamente
+        let cloudCenter = new THREE.Vector3(0, 0, 0);
+        let cloudRadius = 10;
+
+        // Referencias a elementos DOM
+        const container = document.getElementById('canvas-container');
+        const cloudTitle = document.getElementById('cloud-title');
+        const statusText = document.getElementById('status-text');
+        const statPoints = document.getElementById('stat-points');
+        const statFps = document.getElementById('stat-fps');
+// ... existing code ... -->
+        // ============================================================
+        // CONSTRUCCIÓN DE LA NUBE DE PUNTOS EN GPU
+        // ============================================================
+        function buildPointCloud(positionsFloat32, colorsUint8, label, title) {
+            // Limpiar nube anterior si existe
+            if (pointCloud) {
+                scene.remove(pointCloud);
+// ... existing code ... -->
+            setCameraView('iso');
+
+            // Actualizar UI
+            statPoints.textContent = count.toLocaleString('es-ES');
+            statusText.textContent = label;
+            if (title) {
+                cloudTitle.textContent = title;
+                cloudTitle.title = title;
+                document.title = `${title} — Visor 3D`;
+            }
+        }
+// ... existing code ... -->
+                        buildPointCloud(
+                            P,
+                            C,
+                            `${posAttr.count.toLocaleString('es-ES')} puntos · Formato PLY`,
+                            file.name
+                        );
+                    } catch (err) {
+// ... existing code ... -->
+                if (pts.length > 0) {
+                    buildPointCloud(
+                        new Float32Array(pts),
+                        cols.length === pts.length ? new Uint8Array(cols) : null,
+                        `${(pts.length / 3).toLocaleString('es-ES')} puntos · Texto/Coordenadas`,
+                        file.name
+                    );
+                } else {
+// ... existing code ... -->
+            buildPointCloud(
+                P,
+                C,
+                'Nube de demostración cargada. Arrastra un archivo aquí para abrirlo.',
+                'BIE — Visor de Nube Densa'
+            );
+        }
+// ... existing code ... -->
+                        buildPointCloud(
+                            P,
+                            C,
+                            `${posAttr.count.toLocaleString('es-ES')} puntos · Importado desde Base64`,
+                            'Nube PLY (Base64)'
+                        );
+                        hideModal();
+                        return;
+                    }
+
+                    // Flujo estándar: P (Float32Array) y C (Uint8Array) separados
+                    const P = new Float32Array(pBytes.buffer);
+                    const C = cStr ? base64ToUint8(cStr) : null;
+                    buildPointCloud(
+                        P,
+                        C,
+                        `${(P.length / 3).toLocaleString('es-ES')} puntos · Importado desde Base64`,
+                        'Nube BIE (Base64)'
+                    );
+                    hideModal();
+                } catch (err) {
+// ... existing code ... -->
