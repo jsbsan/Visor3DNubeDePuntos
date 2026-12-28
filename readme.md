@@ -40,7 +40,7 @@ Un visor interactivo de alto rendimiento para nubes de puntos densas en 3D, cons
 
 1. Descarga o clona este repositorio:
    ```bash
-   git clone https://github.com/tu-usuario/tu-repositorio.git
+   git clone https://github.com/jsbsan/Visor3DNubeDePuntos.git
    ```
 2. Abre el archivo `visor_avanzado_de_nube_de_puntos_3d.html` directamente en cualquier navegador moderno (Chrome, Firefox, Edge, Safari).
 3. Al abrirlo se cargará una **nube de demostración** de 70,000 puntos.
